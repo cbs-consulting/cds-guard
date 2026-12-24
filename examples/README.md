@@ -75,9 +75,6 @@ npx cds-guard codeowners --platform azure --write   # writes .guard/azure-polici
 REPO_ID=$(az repos show --repository my-repo --query id -o tsv) sh .guard/azure-policies.sh
 ```
 
-- Not tested against a live Azure DevOps project yet: check the policies the script creates.
-  Microsoft documents e-mail addresses for `az repos policy required-reviewer`; the command also
-  looks up group names, and stops with an error when it finds none or several.
 - Azure DevOps has no CODEOWNERS. The script creates one required-reviewer branch policy per lock
   file, plus one for the guard configuration and one for each `guardPaths` entry.
 - Approvers are e-mail addresses or group names as Azure DevOps shows them, such as

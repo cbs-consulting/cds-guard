@@ -338,10 +338,10 @@ upgrade, which replaces the file. To use the skill without installing the packag
 - **It is a merge gate, not access control.** Anyone can edit protected code locally. What stops
   the merge is the required check plus the required reviewers on the lock files. People who may
   bypass branch rules can still merge.
-- **Approver files stay in sync.** `check` compares the generated CODEOWNERS block and
-  `.guard/azure-policies.sh` with `protected.yml`, and fails when they differ or
-  [don't apply](#approver-files). The block also makes the guard owners the owners of the CODEOWNERS
-  file itself, so removing it needs their approval.
+- **Approver files stay in sync.** `check` compares the generated CODEOWNERS block (in any place
+  a platform reads it from) and `.guard/azure-policies.sh` with `protected.yml`, and fails when
+  they differ. The block also makes the guard owners the owners of the CODEOWNERS file itself, so
+  removing it needs their approval.
 - **Renames look like deletions.** A renamed entity is reported as `missing`; update the rule and
   lock again.
 - **A rule can't disappear quietly.** Removing a rule but not its lock file fails `check`. Deleting
