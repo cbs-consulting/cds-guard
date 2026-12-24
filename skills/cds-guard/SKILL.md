@@ -78,7 +78,7 @@ how each changed item looked on that branch.
 | `missing` | The item can't be found (renamed, deleted, wrong name). | Fix the name in the rule or restore the item, then lock if the rule changed. |
 | `added` | A new item matches the rule (a new file, another marker block). | Lock if it belongs to the rule. |
 | `removed` | A locked item no longer exists. | Restore it, or lock if the removal is intended. |
-| `scope-changed` | What the rule protects changed in `protected.yml`. | `lock --rule <id>`. |
+| `scope-changed` | What the rule protects, or `cds.root` or `cds.model`, changed in `protected.yml`. | `lock --rule <id>`. |
 | `unlocked` | The rule has no lock file yet. | `lock --rule <id>`. |
 | `corrupt` | The lock file can't be read. | `lock --rule <id>`; never repair it by hand. |
 
@@ -119,7 +119,7 @@ ignore: [ "test/**" ]                              # globs to skip for files and
 rules:
   - id: pricing-model                              # lock file .guard/locks/pricing-model.lock
     description: Prices and order amounts
-    cds: [ my.app.Prices, my.app.Orders.netAmount ]       # definitions or entity.element
+    cds: [ my.app.Prices, my.app.Orders.netAmount ]       # definitions, entity.element, entity.action
     annotations: [ "my.app.Orders:@UI.LineItem" ]          # target:@Term
     approvers: [ "@my-org/team-pricing", alice ]
   - id: tax-formula
@@ -134,12 +134,18 @@ rules:
 ```
 
 - `cds` items are compared on the compiled model, so an `annotate` in another file counts and
-  reformatting doesn't. `ignoreAnnotations: true` compares structure only.
+  reformatting doesn't. A change in a named type an item uses, such as a new enum value, counts
+  too. A service or context covers everything in it. `ignoreAnnotations: true` compares structure
+  only.
 - `annotations: [ "X:@UI.HeaderInfo" ]` also covers `@UI.HeaderInfo.TypeName` and
   `@UI.HeaderInfo#Qualifier`.
 - A marker block is the code between a comment with `@protected-begin <id>` and one with
-  `@protected-end`, in any comment style (`//`, `#`, `/* */`, `<!-- -->`).
-- `json` pointers follow RFC 6901 (`~1` for `/`, `~0` for `~`).
+  `@protected-end`, in any comment style (`//`, `#`, `/* */`, `<!-- -->`). Code on the marker lines
+  belongs to the block. `check` warns about a block whose id is in no rule: ask the user which
+  rule it belongs to.
+- `paths` and `markerFiles` skip files that Git ignores, and `node_modules`, `gen` and `dist`
+  unless the pattern names that folder (`app/dist/*.js`).
+- `json` pointers follow RFC 6901 (`~1` for `/`, `~0` for `~`, `""` for the whole file).
 - Approvers use the platform's syntax: `@user` or `@org/team` on GitHub, `@group/subgroup` or
   `@@maintainer` on GitLab, e-mail addresses or group names on Azure DevOps. A bare name gets an
   `@` in CODEOWNERS.

@@ -2,6 +2,7 @@
 const path = require('node:path')
 const crypto = require('node:crypto')
 const { collectRule, ruleScopeHash, newRun } = require('./collect')
+const { unusedMarkers } = require('./markers')
 const { readLock, listLockIds, cdsVersionFor, LOCK_DIR } = require('./lock')
 const { GUARD_DIR, CONFIG_FILE } = require('./config')
 const codeowners = require('./codeowners')
@@ -35,7 +36,7 @@ async function check (root, config, { base } = {}) {
     } else if (lockData.corrupt) {
       problems.push({ item: lockFile, kind: 'corrupt', detail: lockData.corrupt, file: lockFile })
     } else {
-      if (lockData.scope !== ruleScopeHash(rule)) problems.push({ item: '(rule definition)', kind: 'scope-changed', detail: 'what this rule protects was changed in protected.yml', file: CONFIG })
+      if (lockData.scope !== ruleScopeHash(rule, root, config)) problems.push({ item: '(rule definition)', kind: 'scope-changed', detail: 'what this rule protects was changed in protected.yml', file: CONFIG })
       const locked = lockData.items || {}
       for (const [key, v] of Object.entries(items)) {
         if (v.missing) problems.push({ item: key, kind: 'missing', detail: v.missing, ...at(key) })
@@ -54,6 +55,7 @@ async function check (root, config, { base } = {}) {
   }
   const known = new Set(config.rules.map(r => r.id))
   for (const id of listLockIds(root)) if (!known.has(id)) warnings.push(`orphan lock file ${LOCK_DIR}/${id}.lock (rule no longer in protected.yml)`)
+  for (const m of unusedMarkers(root, config)) warnings.push(`${m.file}:${m.line}: ${m.message}`)
 
   const owners = codeowners.verify(root, config).filter(o => !o.ok).map(({ file, hint }) => ({ file, hint }))
 

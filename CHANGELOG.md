@@ -31,6 +31,32 @@ the date.
 - The Azure DevOps policy script replaces the policies of earlier runs, so it can run again after
   approvers change.
 - Each release moves the `v0` tag that `uses: cbs-consulting/cds-guard@v0` points at.
+- **Lock again after upgrading.** `check` now notices changes it missed before, listed below, so
+  the hashes of the items concerned are new. Run `cds-guard lock` once. Rules whose items are not
+  concerned keep their lock files: plain files, marker blocks, elements with a built-in type, and
+  JSON values without `$` keys.
+- CDS items: `check` notices a change in a named type an item uses, such as a new enum value or a
+  changed field of a structured type, and in annotation values under keys that start with `$`, such
+  as `$Type`. With `ignoreAnnotations`, an element called `doc` counts.
+- Protecting a CDS service or context now covers everything in it. Before, only the annotations on
+  the service itself counted.
+- `cds` and `annotations` also accept bound actions, parameters and elements of named types, such
+  as `my.app.Orders.cancel.reason`.
+- Upgrading to `@sap/cds` 10 no longer changes the hashes of annotations with expressions.
+- Pointing `cds.root` or `cds.model` at another model needs a new lock.
+- When the project's own `@sap/cds` is installed but fails to load, cds-guard says so instead of
+  using another copy.
+- Files: a changed byte in a binary file or an umlaut in a Latin-1 file counts.
+- Marker blocks: code on the same line as a marker counts, a block can start and end on one line,
+  and `<!-- @protected-end -->` works. Blocks are found in every text file, not only in a list of
+  file types; without `markerFiles`, documentation such as `.md` files is left out. `check` warns
+  about a block that no rule names.
+- `paths` and `markerFiles` skip `gen` folders everywhere, files that Git ignores, and links to
+  folders. A pattern that names a `dist`, `gen` or `node_modules` folder now finds the files in it,
+  and a pattern without files says why.
+- JSON: values under keys that start with `$` and long numbers count, and files with a byte order
+  mark can be read. The pointer `/` now means the key `""`, as in RFC 6901; use `""` for the whole
+  file.
 - There is no Docker image any more. CI systems without Node.js run `npx @cbs-consulting/cds-guard
   check` in a `node:22` container, after `npm ci` so the project's own `@sap/cds` is used.
 

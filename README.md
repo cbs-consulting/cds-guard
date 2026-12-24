@@ -43,13 +43,14 @@ cds-guard: protected items changed.
 
 | What | Example in `protected.yml` | Counts as a change | Doesn't count |
 | --- | --- | --- | --- |
-| CDS entity, type, service, aspect | `cds: [ my.app.Prices ]` | elements, types, keys, associations, annotations on it (from any file) | comments, formatting, file moves |
-| CDS element | `cds: [ my.app.Orders.netAmount ]` | its type, length, default, annotations | other elements of the entity |
+| CDS entity, type, aspect | `cds: [ my.app.Prices ]` | elements, types, keys, associations, bound actions, annotations on it (from any file), the named types it uses | comments, formatting, file moves, the entities its associations point to |
+| CDS service or context | `cds: [ my.app.CatalogService ]` | everything in it: a new, changed or removed entity, action, event or type | changes outside it that don't reach it |
+| CDS element, bound action, parameter | `cds: [ my.app.Orders.netAmount ]` | its type (with the values of an enum), length, default, annotations | other elements of the entity |
 | CDS structure only | `ignoreAnnotations: true` | types and elements | annotations and doc comments |
 | CDS annotation | `annotations: [ "my.app.Orders:@UI.LineItem" ]` | the annotation, its qualified variants (`#Compact`) and sub-terms, also when added in another `.cds` file | everything else on the entity |
-| Code block | `markers: [ tax-calc ]` | anything between `@protected-begin tax-calc` and `@protected-end`, a removed or extra block | trailing spaces, line endings, code around the block |
+| Code block | `markers: [ tax-calc ]` | anything between `@protected-begin tax-calc` and `@protected-end`, code on the marker lines themselves, a removed or extra block | trailing spaces, line endings, code around the block |
 | File | `paths: [ "app/*/webapp/annotations/*.xml" ]` | content, a new file matching the pattern, a deleted file | line endings, trailing spaces |
-| JSON value | `json: [{ file: …/manifest.json, pointers: [ /sap.app/id ] }]` | the value at the pointer | formatting, other values |
+| JSON value | `json: [{ file: …/manifest.json, pointers: [ /sap.app/id ] }]` | the value at the pointer | formatting, key order, other values |
 
 CDS items are compared on the compiled model (CSN) that `@sap/cds` builds, so an `annotate` in
 another file is caught and a reformat is not. Markers work in any language that has comments:
@@ -109,7 +110,7 @@ rules:
 
   - id: tax-formula
     markers: [ tax-calc ]
-    markerFiles: [ "srv/**/*.js" ]   # where to look (default: all text files)
+    markerFiles: [ "srv/**/*.js" ]   # where to look (default: every text file but documentation)
     approvers: [ bob@example.com ]
 
   - id: frozen-ui
@@ -122,19 +123,23 @@ rules:
 | Key | Meaning |
 | --- | --- |
 | `id` | Name of the rule and its lock file `.guard/locks/<id>.lock`. Letters, digits, `.`, `_`, `-`. |
-| `cds` | Fully qualified definitions (`ns.Entity`) or elements (`ns.Entity.element`, also nested `ns.Entity.struct.field`). |
+| `cds` | Fully qualified definitions (`ns.Entity`), elements (`ns.Entity.element`, also nested `ns.Entity.struct.field`), bound actions (`ns.Entity.action`) or parameters (`ns.Entity.action.param`). A service or context stands for everything in it. |
 | `ignoreAnnotations` | Compare `cds` items without their annotations and doc comments. |
-| `annotations` | `target:@Term`, where target is a definition or element. `@UI.HeaderInfo` covers `@UI.HeaderInfo.TypeName` and `@UI.HeaderInfo#Q`. |
-| `markers`, `markerFiles` | Marker ids and the glob patterns of files to search. |
+| `annotations` | `target:@Term`, where target is anything `cds` accepts. `@UI.HeaderInfo` covers `@UI.HeaderInfo.TypeName` and `@UI.HeaderInfo#Q`. |
+| `markers`, `markerFiles` | Marker ids and the glob patterns of files to search. Without `markerFiles`, every text file is searched except documentation (`.md`, `.txt`, `.adoc`, `.rst`). |
 | `paths` | Glob patterns of whole files. |
-| `json` | Files and [JSON pointers](https://datatracker.ietf.org/doc/html/rfc6901) inside them. |
+| `json` | Files and [JSON pointers](https://datatracker.ietf.org/doc/html/rfc6901) inside them. `""` is the whole file. |
 | `approvers` | Who approves changes, in the format of your platform: `@user`, `@org/team`, e-mail address, or for Azure DevOps e-mail addresses and group names. Without approvers, `guardOwners` approve. |
 
 [`examples/`](examples) has a complete configuration for each platform, with different kinds of
 rules and the ways each platform names users, groups and teams.
 
+`paths` and `markerFiles` skip `node_modules`, `gen` and `dist` folders unless the pattern names the
+folder, as in `app/dist/*.js`. They also skip files that Git ignores, because those never reach a
+pull request, and don't follow links to folders.
+
 Changing which items a rule protects needs a new lock (`cds-guard check` reports
-`scope-changed`). Changing only `approvers` or `description` does not; run
+`scope-changed`), and so does pointing `cds.root` or `cds.model` somewhere else. Changing only `approvers` or `description` does not; run
 `cds-guard codeowners --write` instead.
 
 Marker example:
@@ -147,6 +152,8 @@ module.exports = function tax (net) {
   // @protected-end
 }
 ```
+
+`check` warns about a marker block that no rule names, so a typo in an id doesn't go unnoticed.
 
 ## 🔧 Commands
 
@@ -305,8 +312,13 @@ upgrade, which replaces the file. To use the skill without installing the packag
 ## ❓ How it works and its limits
 
 - **Fingerprints, not diffs.** Each item is hashed: CDS items as canonical JSON of the compiled
-  model without `$location` and other `$` metadata, text as normalised lines. `check` compares the
+  model without the compiler's own `$` metadata, text as normalised lines, binary files byte for
+  byte. `check` compares the
   working tree with the lock files, so it needs no base branch and works with shallow clones.
+- **An item covers itself and the types it uses.** Changes in an entity that an association points
+  to, or that a projection selects from, count only if they change the compiled item. List those
+  entities too if they matter. A marker block doesn't notice code around it, such as a comment
+  that starts before the block and disables it.
 - **The project's own `@sap/cds` compiles the model**, so the hashes match what the app builds.
   The lock file records the `@sap/cds` version; after an upgrade, `check` warns if the version
   differs. If the upgrade changes how the model compiles, run `cds-guard lock` and approve it
