@@ -139,8 +139,8 @@ folder, as in `app/dist/*.js`. They also skip files that Git ignores, because th
 pull request, and don't follow links to folders.
 
 Changing which items a rule protects needs a new lock (`cds-guard check` reports
-`scope-changed`), and so does pointing `cds.root` or `cds.model` somewhere else. Changing only `approvers` or `description` does not; run
-`cds-guard codeowners --write` instead.
+`scope-changed`), and so does pointing `cds.root` or `cds.model` somewhere else. Changing only
+`approvers` or `description` does not; run `cds-guard codeowners --write` instead.
 
 Marker example:
 
