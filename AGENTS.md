@@ -17,6 +17,8 @@ generates. The tool never calls a Git platform API.
 | `bin/cds-guard.js`, `index.js` | CLI entry point; the functions the package exports (described in the README). |
 | `src/cli.js` | Argument parsing, commands, output. |
 | `src/config.js` | Loads and validates `.guard/protected.yml`. |
+| `src/ownersfile.js` | Reads CODEOWNERS files the way each platform does: which file counts, which line wins. |
+| `src/repo.js` | The Git root, the guard's folder below it, and the commands shown in messages. |
 | `src/collect.js` | Runs all collectors for one rule; the rule's scope hash. |
 | `src/cds.js` | Loads the CDS model with the project's `@sap/cds`, resolves definitions, elements and annotations. |
 | `src/markers.js`, `src/files.js` | Marker blocks; files and JSON pointers. |
@@ -30,7 +32,7 @@ generates. The tool never calls a Git platform API.
 | `action.yml`, `ci/` | The GitHub Action and the templates for Azure Pipelines, Bitbucket and GitLab. The action runs the code next to it; each template installs the exact version it names. |
 | `examples/` | A complete configuration per platform with its generated files, checked by `test/examples.test.js`. |
 | `.github/scripts/run-template.js` | Runs a CI template against the packed package, in CI. |
-| `test/` | `node:test` suite; `test/fixtures/bookshop` is a small CAP project. |
+| `test/` | `node:test` suite; `test/fixtures/bookshop` is a small CAP project, `test/fixtures/hashes` holds the expected hashes. |
 
 ## Commands
 
@@ -50,8 +52,10 @@ no semicolons, single quotes).
 - **Hashes are a contract.** A change to `src/hash.js`, to what goes into an item's hash, or to
   item keys (`cds:…`, `annotation:…`, `marker:…`, `file:…`, `json:…`) makes every existing lock
   file fail. Only do it on purpose, say so in the changelog, and raise the minor version.
-- **No Git platform APIs.** Platform knowledge lives only in `src/codeowners.js` and the CI
-  templates.
+  `test/hashes.test.js` compares with the lock files in `test/fixtures/hashes` and says how to
+  write them again.
+- **No Git platform APIs.** Platform knowledge lives only in `src/codeowners.js`,
+  `src/ownersfile.js` and the CI templates.
 - **Use the project's `@sap/cds`.** `src/cds.js` resolves it from the project first. Don't add
   `@sap/cds` as a runtime dependency.
 - **Every pull request adds a line under `## Unreleased` in `CHANGELOG.md`**, written for users,

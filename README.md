@@ -44,13 +44,14 @@ cds-guard: protected items changed.
 
 | What | Example in `protected.yml` | Counts as a change | Doesn't count |
 | --- | --- | --- | --- |
-| CDS entity, type, service, aspect | `cds: [ my.app.Prices ]` | elements, types, keys, associations, annotations on it (from any file) | comments, formatting, file moves |
-| CDS element | `cds: [ my.app.Orders.netAmount ]` | its type, length, default, annotations | other elements of the entity |
+| CDS entity, type, aspect | `cds: [ my.app.Prices ]` | elements, types, keys, associations, bound actions, annotations on it (from any file), the named types it uses | comments, formatting, file moves, the entities its associations point to |
+| CDS service or context | `cds: [ my.app.CatalogService ]` | everything in it: a new, changed or removed entity, action, event or type | changes outside it that don't reach it |
+| CDS element, bound action, parameter | `cds: [ my.app.Orders.netAmount ]` | its type (with the values of an enum), length, default, annotations | other elements of the entity |
 | CDS structure only | `ignoreAnnotations: true` | types and elements | annotations and doc comments |
 | CDS annotation | `annotations: [ "my.app.Orders:@UI.LineItem" ]` | the annotation, its qualified variants (`#Compact`) and sub-terms, also when added in another `.cds` file | everything else on the entity |
-| Code block | `markers: [ tax-calc ]` | anything between `@protected-begin tax-calc` and `@protected-end`, a removed or extra block | trailing spaces, line endings, code around the block |
+| Code block | `markers: [ tax-calc ]` | anything between `@protected-begin tax-calc` and `@protected-end`, code on the marker lines themselves, a removed or extra block | trailing spaces, line endings, code around the block |
 | File | `paths: [ "app/*/webapp/annotations/*.xml" ]` | content, a new file matching the pattern, a deleted file | line endings, trailing spaces |
-| JSON value | `json: [{ file: …/manifest.json, pointers: [ /sap.app/id ] }]` | the value at the pointer | formatting, other values |
+| JSON value | `json: [{ file: …/manifest.json, pointers: [ /sap.app/id ] }]` | the value at the pointer | formatting, key order, other values |
 
 CDS items are compared on the compiled model (CSN) that `@sap/cds` builds, so an `annotate` in
 another file is caught and a reformat is not. Markers work in any language that has comments:
@@ -96,6 +97,7 @@ cds:
 guardOwners: [ "@my-org/leads" ]
 
 # Further files only the guard owners may change, such as the pipeline that runs cds-guard.
+# Paths start at the folder that holds .guard, or with a leading "/" at the Git root.
 guardPaths: [ .github/workflows/cds-guard.yml ]
 
 # Extra glob patterns to skip when looking for files and markers.
@@ -110,7 +112,7 @@ rules:
 
   - id: tax-formula
     markers: [ tax-calc ]
-    markerFiles: [ "srv/**/*.js" ]   # where to look (default: all text files)
+    markerFiles: [ "srv/**/*.js" ]   # where to look (default: every text file but documentation)
     approvers: [ bob@example.com ]
 
   - id: frozen-ui
@@ -122,21 +124,28 @@ rules:
 
 | Key | Meaning |
 | --- | --- |
-| `id` | Name of the rule and its lock file `.guard/locks/<id>.lock`. Letters, digits, `.`, `_`, `-`. |
-| `cds` | Fully qualified definitions (`ns.Entity`) or elements (`ns.Entity.element`, also nested `ns.Entity.struct.field`). |
+| `id` | Name of the rule and its lock file `.guard/locks/<id>.lock`. Letters, digits, `.`, `_`, `-`. Two ids can't differ only in upper and lower case. |
+| `cds` | Fully qualified definitions (`ns.Entity`), elements (`ns.Entity.element`, also nested `ns.Entity.struct.field`), bound actions (`ns.Entity.action`) or parameters (`ns.Entity.action.param`). A service or context stands for everything in it. |
 | `ignoreAnnotations` | Compare `cds` items without their annotations and doc comments. |
-| `annotations` | `target:@Term`, where target is a definition or element. `@UI.HeaderInfo` covers `@UI.HeaderInfo.TypeName` and `@UI.HeaderInfo#Q`. |
-| `markers`, `markerFiles` | Marker ids and the glob patterns of files to search. A single id can also be written as `marker: tax-calc`. |
+| `annotations` | `target:@Term`, where target is anything `cds` accepts. `@UI.HeaderInfo` covers `@UI.HeaderInfo.TypeName` and `@UI.HeaderInfo#Q`. |
+| `markers`, `markerFiles` | Marker ids and the glob patterns of files to search. A single id can also be written as `marker: tax-calc`. Without `markerFiles`, every text file is searched except documentation (`.md`, `.txt`, `.adoc`, `.rst`). |
 | `paths` | Glob patterns of whole files. |
-| `json` | Files and [JSON pointers](https://datatracker.ietf.org/doc/html/rfc6901) inside them. |
-| `approvers` | Who approves changes, in the format of your platform: `@user`, `@org/team`, e-mail address, or for Azure DevOps e-mail addresses and group names. Without approvers, `guardOwners` approve. |
+| `json` | Files and [JSON pointers](https://datatracker.ietf.org/doc/html/rfc6901) inside them. `""` is the whole file. |
+| `approvers` | Who approves changes, in the format of your platform: `@user`, `@org/team`, e-mail address, or for Azure DevOps e-mail addresses and group names. Without approvers, `guardOwners` approve. Names with spaces only work on Azure DevOps. |
+
+A key that isn't in this list is an error, so a typo such as `approver` can't leave a rule without
+approvers.
 
 [`examples/`](examples) has a complete configuration for each platform, with different kinds of
 rules and the ways each platform names users, groups and teams.
 
+`paths` and `markerFiles` skip `node_modules`, `gen` and `dist` folders unless the pattern names the
+folder, as in `app/dist/*.js`. They also skip files that Git ignores, because those never reach a
+pull request, and don't follow links to folders.
+
 Changing which items a rule protects needs a new lock (`cds-guard check` reports
-`scope-changed`). Changing only `approvers` or `description` does not; run
-`cds-guard codeowners --write` instead.
+`scope-changed`), and so does pointing `cds.root` or `cds.model` somewhere else. Changing only
+`approvers` or `description` does not; run `cds-guard codeowners --write` instead.
 
 Marker example:
 
@@ -149,19 +158,22 @@ module.exports = function tax (net) {
 }
 ```
 
+`check` warns about a marker block that no rule names, so a typo in an id doesn't go unnoticed.
+
 ## 🔧 Commands
 
 | Command | What it does |
 | --- | --- |
 | `cds-guard init [--force]` | Creates `.guard/protected.yml` with examples. `--force` overwrites an existing one. |
 | `cds-guard lock [--rule ID]...` | Writes the lock files of all rules, or of the given ones, and lists the items that changed. Refuses items that can't be found. |
-| `cds-guard check [--format F] [--junit FILE] [--codequality FILE] [--base REF]` | Compares with the lock files. Exit code 1 when something changed, or when a generated CODEOWNERS block or Azure script no longer matches `protected.yml`. See [Check output](#check-output). |
-| `cds-guard codeowners [--platform P] [--write [FILE]] [--branch B] [--check]` | Prints or writes the approver entries. Only the block between `# BEGIN cds-guard` and `# END cds-guard` is replaced, the rest of CODEOWNERS stays. `--check` only reports whether the written blocks are up to date. |
-| `cds-guard list` | Shows every protected item per rule, and which ones can't be found. |
+| `cds-guard check [--format F] [--junit FILE] [--codequality FILE] [--base REF]` | Compares with the lock files. Exit code 1 when something changed, when a rule is gone but its lock file is still there, or when the generated approvers are out of date or [don't apply](#approver-files). See [Check output](#check-output). |
+| `cds-guard codeowners [--platform P] [--write [FILE]] [--branch B] [--check]` | Prints or writes the approver entries. `--write` uses the CODEOWNERS file your platform already reads, and creates one only when there is none. It replaces the block between `# BEGIN cds-guard` and `# END cds-guard`, repairs a damaged one, and leaves your other lines alone. `--check` only reports whether the written blocks are up to date and apply. `--branch` is for Azure. |
+| `cds-guard list` | Shows every protected item per rule, and which ones can't be found (exit code 2). |
 | `cds-guard skill [--write [DIR]]` | Prints or writes the [agent skill](#-ai-coding-agents) to `DIR/cds-guard/SKILL.md` (default `.claude/skills`). |
 
-All commands take `--root DIR`. Exit codes: `0` ok, `1` protected items changed, `2` usage or
-configuration error.
+All commands take `--root DIR`, the folder that holds `.guard`. An option or argument that a command
+doesn't know is an error. Exit codes: `0` ok, `1` protected items changed or approvers don't apply,
+`2` usage or configuration error, or an item that can't be found.
 
 ### Check output
 
@@ -183,6 +195,25 @@ and use the matching format.
         +   const rate = 0.2
             return Math.round(net * rate * 100) / 100
 ```
+
+### Approver files
+
+GitHub, GitLab and Bitbucket each use only the first CODEOWNERS file they find, and the last line
+that matches a path wins (on GitLab, the last one in each section). `check` therefore fails when
+
+- the approvers in the generated block don't match `protected.yml`,
+- another CODEOWNERS file is read instead of the one with the block, or
+- a line outside the block gives the lock files, `.guard/` or a guard path other owners.
+
+`cds-guard codeowners --write` fixes these and moves the block to the end of the file if it has to.
+
+`check` warns, without failing, when nothing makes people ask for approval: `guardOwners` is empty, a
+rule has no approvers at all, or no approver file was generated. It also only warns about a block that
+an older version wrote, as long as its approvers are correct.
+
+**Several projects in one repository.** Run the commands with `--root apps/shop`. The block goes
+into the CODEOWNERS file at the Git root with paths such as `/apps/shop/.guard/`, and each project has
+its own block there.
 
 ## 🏗️ Set up your platform
 
@@ -364,8 +395,13 @@ upgrade, which replaces the file. To use the skill without installing the packag
 ## ❓ How it works and its limits
 
 - **Fingerprints, not diffs.** Each item is hashed: CDS items as canonical JSON of the compiled
-  model without `$location` and other `$` metadata, text as normalised lines. `check` compares the
+  model without the compiler's own `$` metadata, text as normalised lines, binary files byte for
+  byte. `check` compares the
   working tree with the lock files, so it needs no base branch and works with shallow clones.
+- **An item covers itself and the types it uses.** Changes in an entity that an association points
+  to, or that a projection selects from, count only if they change the compiled item. List those
+  entities too if they matter. A marker block doesn't notice code around it, such as a comment
+  that starts before the block and disables it.
 - **The project's own `@sap/cds` compiles the model**, so the hashes match what the app builds.
   The lock file records the `@sap/cds` version; after an upgrade, `check` warns if the version
   differs. If the upgrade changes how the model compiles, run `cds-guard lock` and approve it
@@ -382,6 +418,9 @@ upgrade, which replaces the file. To use the skill without installing the packag
   `@UI.LineItem`.
 - **Renames look like deletions.** A renamed entity is reported as `missing`; update the rule and
   lock again.
+- **A rule can't disappear quietly.** Removing a rule but not its lock file fails `check`. Deleting
+  the lock file needs approval from the rule's approvers, because platforms read the owners from the
+  target branch.
 
 ## 🧩 Use it from Node.js
 
