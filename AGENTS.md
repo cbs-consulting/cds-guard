@@ -66,7 +66,8 @@ no semicolons, single quotes).
   `cds-guard` isn't ours.
 - **Tests never change the fixture.** Use `project(t)` from `test/helpers.js`.
 - **CI runs on Windows, macOS and Linux.** Use `path`, report paths with `/`, don't assume a POSIX
-  shell in tests.
+  shell in tests. Pull requests test Windows and Linux only; macOS runs on `main` after the merge
+  and in runs started by hand, and a release needs its check "Tested on macOS".
 - **Dependencies are pinned exactly** (npm versions without `^`, GitHub Actions by commit SHA).
   Don't add a runtime dependency without asking; the CLI has two (`yaml`, `fast-glob`).
 

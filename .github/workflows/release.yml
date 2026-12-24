@@ -13,6 +13,9 @@ name: Release
 # "Re-run failed jobs": only that job runs again. Tags never point at a version npm doesn't have,
 # because the CI templates of a tag install that exact version.
 #
+# Only a commit with a passed "Tested on macOS" check is released. Pull requests and the merge queue
+# skip macOS; CI tests it on the push to main and in runs started by hand.
+#
 # In the settings of the "npm" environment, allow deployments from main only. The check below can't
 # stop someone who starts a changed copy of this workflow from another branch.
 on:
@@ -32,6 +35,9 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: read # the "Tested on macOS" result of the commit
     outputs:
       sha: ${{ steps.check.outputs.sha }}
       version: ${{ steps.check.outputs.version }}
@@ -49,6 +55,7 @@ jobs:
         id: check
         env:
           DRY_RUN: ${{ inputs.dry_run }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           SHA=$(git rev-parse HEAD)
           VERSION=$(node -p 'require("./package.json").version')
@@ -57,6 +64,14 @@ jobs:
           if [ "$DRY_RUN" != "true" ] && ! git merge-base --is-ancestor "$SHA" origin/main; then
             echo "::error::$SHA is not on main. Merge it first."
             exit 1
+          fi
+          # Each CI run on the commit (the push, runs started by hand) reports its newest attempt. One
+          # passed run is enough; skipped, cancelled or still running doesn't count.
+          MACOS=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?check_name=Tested%20on%20macOS&filter=latest&per_page=100" \
+            --jq '.check_runs[] | select(.app.slug == "github-actions") | .conclusion // .status')
+          if ! grep -qx success <<< "$MACOS"; then
+            MESSAGE="$SHA has not passed on macOS (Tested on macOS: $(tr '\n' ' ' <<< "${MACOS:-never ran}")). Wait for the retries, re-run the failed jobs of CI on main, or run CI by hand on main (Actions tab, Run workflow)."
+            if [ "$DRY_RUN" = "true" ]; then echo "::warning::$MESSAGE"; else echo "::error::$MESSAGE"; exit 1; fi
           fi
           if ! grep -Eq "^## $VERSION - [0-9]{4}-[0-9]{2}-[0-9]{2}$" CHANGELOG.md; then
             echo "::error::CHANGELOG.md has no entry '## $VERSION - YYYY-MM-DD'. Rename 'Unreleased' to it before releasing."
