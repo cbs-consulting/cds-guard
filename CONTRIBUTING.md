@@ -46,6 +46,19 @@ Remove customer names and internal details from CDS snippets before you paste th
 
 Do not change the version: it is raised only when a release is prepared.
 
+## Preparing a release
+
+1. Raise the version in `package.json` with `npm version <version> --no-git-tag-version`, and in the
+   files `npm test` then names: both plugin manifests, the CI templates and the README. Update the
+   table in `SECURITY.md` for a new minor version.
+2. In `CHANGELOG.md`, rename "Unreleased" to `<version> - <date>`. If users have to do something,
+   start with an upgrade note.
+3. After the merge, a maintainer starts the **Release** workflow and approves the staged version on
+   npmjs.com. The workflow then creates the GitHub release and moves the major tag. If the approval
+   takes longer than half an hour, choose "Re-run failed jobs" in the workflow run afterwards.
+
+Release soon after the merge: until then the README names a tag that doesn't exist.
+
 ## Commit messages
 
 Write the subject as an imperative sentence in plain words, for example "Protect JSON values by

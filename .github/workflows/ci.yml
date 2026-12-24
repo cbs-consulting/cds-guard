@@ -52,21 +52,62 @@ jobs:
           npx cds-guard --version
           npx cds-guard lock
           npx cds-guard check
+      # The templates run this package, so an option they use but it doesn't know fails here.
+      - name: Run the CI templates with the packed tarball
+        run: |
+          cd "$RUNNER_TEMP/bookshop"
+          printf 'node_modules/\n' > .gitignore
+          git init --quiet --initial-branch main && git add .
+          git -c user.name=ci -c user.email=ci@localhost commit --quiet -m "Bookshop"
+          run () { node "$GITHUB_WORKSPACE/.github/scripts/run-template.js" "$1" "$GITHUB_WORKSPACE"/cbs-consulting-cds-guard-*.tgz; }
+          for platform in azure bitbucket gitlab; do run "$platform"; done
+          sed -i 's/0\.19/0.2/' srv/tax.js
+          for platform in azure bitbucket gitlab; do
+            status=0; run "$platform" || status=$?
+            if [ "$status" != 1 ]; then echo "::error::The $platform template exits $status for a changed item, not 1."; exit 1; fi
+          done
 
-  # cds-guard checks its own fixture through the GitHub Action, as a user's repository would.
+  # The action checks a copy of the fixture, set up as a user's repository would be.
   action:
     name: Action
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: cds-guard
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: "22"
-      - run: npm ci --no-audit --no-fund && npx cds-guard lock --root test/fixtures/bookshop
-      - uses: ./
+      - name: Set up a project outside this repository
+        run: |
+          (cd cds-guard && npm pack)
+          cp -r cds-guard/test/fixtures/bookshop bookshop
+          cd bookshop
+          npm install --no-audit --no-fund ../cds-guard/cbs-consulting-cds-guard-*.tgz @sap/cds
+          npx cds-guard lock
+          echo "TARBALL=$(ls "$GITHUB_WORKSPACE"/cds-guard/*.tgz)" >> "$GITHUB_ENV"
+      - name: Run the action's own version
+        uses: ./cds-guard
         with:
-          root: test/fixtures/bookshop
-          version: local
+          root: bookshop
+      - name: Run a version from npm, here the packed tarball
+        uses: ./cds-guard
+        with:
+          root: bookshop
+          version: file:${{ env.TARBALL }}
+      - name: Change a protected item
+        run: sed -i 's/0\.19/0.2/' bookshop/srv/tax.js
+      - name: Run the action on the change
+        id: changed
+        continue-on-error: true
+        uses: ./cds-guard
+        with:
+          root: bookshop
+      - name: Check that the action failed
+        if: ${{ steps.changed.outcome != 'failure' }}
+        run: |
+          echo "::error::The action passes although a protected item changed."
+          exit 1
 
   # One check to require in branch protection, so the matrix can change without updating the
   # protection rules. It fails when any job above fails or is cancelled.

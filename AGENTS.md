@@ -14,18 +14,22 @@ generates. The tool never calls a Git platform API.
 
 | Path | What it is |
 | --- | --- |
-| `bin/cds-guard.js` | CLI entry point. |
+| `bin/cds-guard.js`, `index.js` | CLI entry point; the functions the package exports (described in the README). |
 | `src/cli.js` | Argument parsing, commands, output. |
 | `src/config.js` | Loads and validates `.guard/protected.yml`. |
 | `src/collect.js` | Runs all collectors for one rule; the rule's scope hash. |
 | `src/cds.js` | Loads the CDS model with the project's `@sap/cds`, resolves definitions, elements and annotations. |
 | `src/markers.js`, `src/files.js` | Marker blocks; files and JSON pointers. |
 | `src/hash.js` | Canonical JSON and text normalisation. Changing it changes every user's hashes. |
-| `src/lock.js`, `src/check.js` | Lock file writing and comparison, text and JUnit output. |
+| `src/lock.js`, `src/check.js` | Lock file writing and comparison, text, JUnit, GitHub, Azure and GitLab output. |
+| `src/base.js`, `src/diff.js` | `check --base`: checks out the base commit in a temporary worktree; the short diffs. |
+| `src/init.js` | The `init` command and the `protected.yml` it writes. |
 | `src/codeowners.js` | CODEOWNERS blocks and the Azure DevOps policy script. |
 | `skills/cds-guard/SKILL.md`, `src/skill.js` | Agent skill for users' coding agents, and the `skill` command that writes it. Update the skill when commands or config keys change. |
 | `plugin.json`, `.claude-plugin/plugin.json` | Agent plugin manifests, so the cbs Agentic Marketplace can list the skill. Their `version` follows `package.json`. |
-| `action.yml`, `ci/` | CI templates for GitHub, Azure Pipelines, Bitbucket, GitLab and other systems. |
+| `action.yml`, `ci/` | The GitHub Action and the templates for Azure Pipelines, Bitbucket and GitLab. The action runs the code next to it; each template installs the exact version it names. |
+| `examples/` | A complete configuration per platform with its generated files, checked by `test/examples.test.js`. |
+| `.github/scripts/run-template.js` | Runs a CI template against the packed package, in CI. |
 | `test/` | `node:test` suite; `test/fixtures/bookshop` is a small CAP project. |
 
 ## Commands
@@ -52,6 +56,10 @@ no semicolons, single quotes).
   `@sap/cds` as a runtime dependency.
 - **Every pull request adds a line under `## Unreleased` in `CHANGELOG.md`**, written for users,
   or gets the label `no changelog`.
+- **The version stands in several files.** `test/versions.test.js` and `test/cli.test.js` name those
+  that differ from `package.json`. Only a release changes it (see [CONTRIBUTING](CONTRIBUTING.md)).
+- **Write the full package name in commands**, `npx @cbs-consulting/cds-guard`. The npm name
+  `cds-guard` isn't ours.
 - **Tests never change the fixture.** Use `project(t)` from `test/helpers.js`.
 - **CI runs on Windows, macOS and Linux.** Use `path`, report paths with `/`, don't assume a POSIX
   shell in tests.

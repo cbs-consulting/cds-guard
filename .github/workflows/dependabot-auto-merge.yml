@@ -1,7 +1,8 @@
 name: Dependabot auto-merge
 # Approves Dependabot's minor and patch updates of GitHub Actions and npm dev dependencies and
 # turns on auto-merge, so they merge once the required checks pass. Major updates and runtime
-# dependencies (what users install) wait for a person, who also adds the changelog line.
+# dependencies (what users install) wait for a person, who also adds the changelog line. The
+# Changelog check skips the updates that merge by themselves.
 #
 # Needs these repository settings:
 #   General -> Pull Requests: "Allow auto-merge"
@@ -30,6 +31,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.html_url }}
-        run: |
-          gh pr edit --add-label "no changelog" "$PR"
-          gh pr merge --auto --squash "$PR"
+        run: gh pr merge --auto --squash "$PR"

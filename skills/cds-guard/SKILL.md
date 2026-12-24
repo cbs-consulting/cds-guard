@@ -43,12 +43,13 @@ Look for `.guard/protected.yml` at the repository root.
    `.bitbucket/CODEOWNERS`). For Azure DevOps,
    `--platform azure --write` writes `.guard/azure-policies.sh`; the user runs it with `REPO_ID` set.
    Don't run it yourself.
-7. Add the pipeline step from the cds-guard README for the platform, and list that pipeline file
-   in `guardPaths`.
+7. Add the pipeline step from the cds-guard README for the platform, with the same cds-guard version
+   as in `package.json`, and list that pipeline file in `guardPaths`.
 8. Commit `.guard/` and the CODEOWNERS file. Then tell the user what is left for them, because
    only they can do it in the platform's settings: main accepts only pull requests, the
-   `cds-guard` job is a required check, and code owner approval is required. Without these the
-   guard is only a warning.
+   `cds-guard` job is a required check, code owner approval is required, and new commits need a new
+   approval. Without these the guard is only a warning. Bitbucket can't require code owner approval;
+   say so, and point to the README for the closest setup.
 
 ## When you change code
 

@@ -1,7 +1,9 @@
 name: Changelog
 # Every pull request adds a line to the "Unreleased" section of CHANGELOG.md. Pull requests
 # that change nothing a user notices (chores, CI, typos) get the label "no changelog"
-# instead. Adding or removing the label runs the check again. In the merge queue the check
+# instead. Adding or removing the label runs the check again. Dependabot's updates of GitHub Actions
+# and development dependencies need neither: a label that a workflow adds would not run the check
+# again. In the merge queue the check
 # only reports success, so it can be required: the pull request already passed it, and the
 # queue's commit has no pull request to look at.
 on:
@@ -16,8 +18,17 @@ jobs:
     name: Changelog entry
     runs-on: ubuntu-latest
     steps:
+      - name: Read what Dependabot updates
+        id: dependabot
+        if: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
+        continue-on-error: true
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
       - name: Check that CHANGELOG.md is changed
-        if: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'no changelog') }}
+        if: >-
+          ${{ github.event_name == 'pull_request'
+          && !contains(github.event.pull_request.labels.*.name, 'no changelog')
+          && steps.dependabot.outputs.package-ecosystem != 'github_actions'
+          && steps.dependabot.outputs.dependency-type != 'direct:development' }}
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
