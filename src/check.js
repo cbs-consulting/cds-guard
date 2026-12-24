@@ -2,6 +2,7 @@
 const path = require('node:path')
 const crypto = require('node:crypto')
 const { collectRule, ruleScopeHash, newRun } = require('./collect')
+const { unusedMarkers } = require('./markers')
 const { readLock, listLockIds, cdsVersionFor, LOCK_DIR, TOOL_VERSION } = require('./lock')
 const { GUARD_DIR, CONFIG_FILE } = require('./config')
 const codeowners = require('./codeowners')
@@ -38,7 +39,7 @@ async function check (root, config, { base } = {}) {
     } else if (lockData.corrupt) {
       problems.push({ item: lockFile, kind: 'corrupt', detail: lockData.corrupt, file: lockFile })
     } else {
-      if (lockData.scope !== ruleScopeHash(rule)) problems.push({ item: '(rule definition)', kind: 'scope-changed', detail: 'what this rule protects was changed in protected.yml', file: CONFIG })
+      if (lockData.scope !== ruleScopeHash(rule, root, config)) problems.push({ item: '(rule definition)', kind: 'scope-changed', detail: 'what this rule protects was changed in protected.yml', file: CONFIG })
       const locked = lockData.items || {}
       for (const [key, v] of Object.entries(items)) {
         if (v.missing) problems.push({ item: key, kind: 'missing', detail: v.missing, ...at(key) })
@@ -48,7 +49,7 @@ async function check (root, config, { base } = {}) {
       for (const key of Object.keys(locked)) {
         if (!(key in items)) problems.push({ item: key, kind: 'removed', detail: 'locked item no longer exists', file: lockFile })
       }
-      if (lockData.tool && lockData.tool !== TOOL_VERSION && problems.some(p => p.kind === 'changed' || p.kind === 'scope-changed')) (otherTool[lockData.tool] ??= []).push(rule.id)
+      if (lockData.tool && lockData.tool !== TOOL_VERSION && problems.some(p => p.kind !== 'missing')) (otherTool[lockData.tool] ??= []).push(rule.id)
       const cdsNow = await cdsVersionFor(rule, config)
       if (lockData.cds && cdsNow && lockData.cds !== cdsNow) {
         warnings.push(`rule "${rule.id}": locked with @sap/cds ${lockData.cds}, now ${cdsNow}. If only CDS items changed, the upgrade may be the cause.`)
@@ -76,6 +77,7 @@ async function check (root, config, { base } = {}) {
       problems: [{ item: file, kind: 'orphan', detail: 'this rule is no longer in protected.yml, but its lock file is still there', file }]
     })
   }
+  for (const m of unusedMarkers(root, config)) warnings.push(`${m.file}:${m.line}: ${m.message}`)
 
   const approvers = codeowners.verify(root, config)
   const owners = approvers.problems

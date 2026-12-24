@@ -28,7 +28,7 @@ generates. The tool never calls a Git platform API.
 | `skills/cds-guard/SKILL.md`, `src/skill.js` | Agent skill for users' coding agents, and the `skill` command that writes it. Update the skill when commands or config keys change. |
 | `plugin.json`, `.claude-plugin/plugin.json` | Agent plugin manifests, so the cbs Agentic Marketplace can list the skill. Their `version` follows `package.json`. |
 | `action.yml`, `ci/` | CI templates for GitHub, Azure Pipelines, Bitbucket, GitLab and other systems. |
-| `test/` | `node:test` suite; `test/fixtures/bookshop` is a small CAP project. |
+| `test/` | `node:test` suite; `test/fixtures/bookshop` is a small CAP project, `test/fixtures/hashes` holds the expected hashes. |
 
 ## Commands
 
@@ -48,8 +48,10 @@ no semicolons, single quotes).
 - **Hashes are a contract.** A change to `src/hash.js`, to what goes into an item's hash, or to
   item keys (`cds:…`, `annotation:…`, `marker:…`, `file:…`, `json:…`) makes every existing lock
   file fail. Only do it on purpose, say so in the changelog, and raise the minor version.
-- **No Git platform APIs.** Platform knowledge lives only in `src/codeowners.js`, `src/ownersfile.js` and the CI
-  templates.
+  `test/hashes.test.js` compares with the lock files in `test/fixtures/hashes` and says how to
+  write them again.
+- **No Git platform APIs.** Platform knowledge lives only in `src/codeowners.js`,
+  `src/ownersfile.js` and the CI templates.
 - **Use the project's `@sap/cds`.** `src/cds.js` resolves it from the project first. Don't add
   `@sap/cds` as a runtime dependency.
 - **Every pull request adds a line under `## Unreleased` in `CHANGELOG.md`**, written for users,
