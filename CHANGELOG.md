@@ -19,7 +19,37 @@ the date.
 - `check` now fails when a generated CODEOWNERS block or `.guard/azure-policies.sh` no longer
   matches `protected.yml`, so a changed approver list can't be forgotten. After upgrading, run
   `cds-guard codeowners --write` once: the block now also gives the guard owners the CODEOWNERS
-  file itself. `cds-guard codeowners --check` runs only this comparison.
+  file itself. Until then `check` only warns, as long as the approvers are correct.
+  `cds-guard codeowners --check` runs only this comparison.
+- `codeowners --write` writes into the CODEOWNERS file your platform already reads. Before, it could
+  create a second file that switched off the existing one, with all owners in it.
+- `check` fails when the generated approvers don't apply, because the platform reads another
+  CODEOWNERS file or a later line overrides the block. `codeowners --write` fixes both.
+- `check` fails when a rule was removed from `protected.yml` but its lock file is still there, so a
+  rule can't be removed without its approvers. Before, this was a warning. If you removed a rule
+  earlier, delete its lock file.
+- `check` warns when changes need nobody's approval: `guardOwners` is empty, a rule has no
+  approvers, or there is no generated approver file.
+- With `--root` on a subfolder, `codeowners` writes the CODEOWNERS file at the Git root, with paths
+  that start there. Several projects in one repository each get their own block. A file name after
+  `--write` starts at the Git root, and so do `guardPaths` with a leading `/`. For Azure DevOps, run
+  the new script and delete the policies an older script created for a subfolder by hand.
+- `codeowners --write` repairs a block without its `END` line and removes duplicates. It refuses
+  approver names that CODEOWNERS can't hold, such as names with spaces, and escapes spaces in paths.
+- Unknown keys in `protected.yml` are an error that names the key. Before, a typo such as `approver`
+  was ignored and left the rule without approvers. Values of the wrong kind are errors too.
+- Commands reject arguments and options they don't take. `lock my-rule` locked every rule, and
+  `check --rule` checked everything; use `lock --rule my-rule`.
+- Rule ids that are numbers work with `--rule`; lock such rules again once. Ids that differ only in
+  upper and lower case are an error, because they share a lock file on Windows and macOS.
+- When a rule fails and another cds-guard version wrote its lock file, `check` says so.
+- `check --base` shows differences for models that use npm packages, and a rule it can't read at
+  the base no longer hides the differences of the others. It no longer makes a full clone shallow
+  or forgets other Git worktrees.
+- Changed content in the output can't act as a GitHub Actions or Azure Pipelines command any more,
+  and control characters no longer break the JUnit report. The JUnit report lists every rule.
+- `list` exits with 2 when an item can't be found, and the help shows `init --force`.
+- Messages show commands with the full package name, and with `--root` when it is needed.
 - `check --base REF` shows how each changed item looked at a git ref, as a short diff under the
   finding. The GitHub Action and the CI templates pass the pull request's target branch.
 - `check --format github` and `--format azure` mark each finding on its file and line in the

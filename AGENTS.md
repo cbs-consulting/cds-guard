@@ -22,7 +22,9 @@ generates. The tool never calls a Git platform API.
 | `src/markers.js`, `src/files.js` | Marker blocks; files and JSON pointers. |
 | `src/hash.js` | Canonical JSON and text normalisation. Changing it changes every user's hashes. |
 | `src/lock.js`, `src/check.js` | Lock file writing and comparison, text and JUnit output. |
-| `src/codeowners.js` | CODEOWNERS blocks and the Azure DevOps policy script. |
+| `src/codeowners.js` | CODEOWNERS blocks and the Azure DevOps policy script: writing and verifying them. |
+| `src/ownersfile.js` | Reads CODEOWNERS files the way each platform does: which file counts, which line wins. |
+| `src/repo.js` | The Git root, the guard's folder below it, and the commands shown in messages. |
 | `skills/cds-guard/SKILL.md`, `src/skill.js` | Agent skill for users' coding agents, and the `skill` command that writes it. Update the skill when commands or config keys change. |
 | `plugin.json`, `.claude-plugin/plugin.json` | Agent plugin manifests, so the cbs Agentic Marketplace can list the skill. Their `version` follows `package.json`. |
 | `action.yml`, `ci/` | CI templates for GitHub, Azure Pipelines, Bitbucket, GitLab and other systems. |
@@ -46,7 +48,7 @@ no semicolons, single quotes).
 - **Hashes are a contract.** A change to `src/hash.js`, to what goes into an item's hash, or to
   item keys (`cds:…`, `annotation:…`, `marker:…`, `file:…`, `json:…`) makes every existing lock
   file fail. Only do it on purpose, say so in the changelog, and raise the minor version.
-- **No Git platform APIs.** Platform knowledge lives only in `src/codeowners.js` and the CI
+- **No Git platform APIs.** Platform knowledge lives only in `src/codeowners.js`, `src/ownersfile.js` and the CI
   templates.
 - **Use the project's `@sap/cds`.** `src/cds.js` resolves it from the project first. Don't add
   `@sap/cds` as a runtime dependency.

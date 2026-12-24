@@ -18,10 +18,16 @@ async function loadModel (cdsRoot, model = [], { cdsFrom } = {}) {
   if (cached && cached.root === cdsRoot) return cached
   if (!fs.existsSync(cdsRoot)) throw new Error(`cds.root "${cdsRoot}" does not exist`)
   const cds = resolveCds(cdsRoot, cdsFrom)
+  const rootBefore = cds.root
   cds.root = cdsRoot
-  // A fresh resolve cache per run, so files added since the last run are found.
-  const files = cds.resolve(model.length ? model.map(m => path.resolve(cdsRoot, m)) : '*', { cache: {} })
-  const csn = files && files.length ? await cds.load(files, { silent: true }) : null
+  let csn = null
+  try {
+    // A fresh resolve cache per run, so files added since the last run are found.
+    const files = cds.resolve(model.length ? model.map(m => path.resolve(cdsRoot, m)) : '*', { cache: {} })
+    if (files && files.length) csn = await cds.load(files, { silent: true })
+  } finally {
+    cds.root = rootBefore
+  }
   if (!csn) throw new Error(`No CDS model found under ${cdsRoot}`)
   cached = { root: cdsRoot, csn, version: cds.version }
   return cached

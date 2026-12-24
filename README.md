@@ -95,6 +95,7 @@ cds:
 guardOwners: [ "@my-org/leads" ]
 
 # Further files only the guard owners may change, such as the pipeline that runs cds-guard.
+# Paths start at the folder that holds .guard, or with a leading "/" at the Git root.
 guardPaths: [ .github/workflows/cds-guard.yml ]
 
 # Extra glob patterns to skip when looking for files and markers.
@@ -121,14 +122,17 @@ rules:
 
 | Key | Meaning |
 | --- | --- |
-| `id` | Name of the rule and its lock file `.guard/locks/<id>.lock`. Letters, digits, `.`, `_`, `-`. |
+| `id` | Name of the rule and its lock file `.guard/locks/<id>.lock`. Letters, digits, `.`, `_`, `-`. Two ids can't differ only in upper and lower case. |
 | `cds` | Fully qualified definitions (`ns.Entity`) or elements (`ns.Entity.element`, also nested `ns.Entity.struct.field`). |
 | `ignoreAnnotations` | Compare `cds` items without their annotations and doc comments. |
 | `annotations` | `target:@Term`, where target is a definition or element. `@UI.HeaderInfo` covers `@UI.HeaderInfo.TypeName` and `@UI.HeaderInfo#Q`. |
 | `markers`, `markerFiles` | Marker ids and the glob patterns of files to search. |
 | `paths` | Glob patterns of whole files. |
 | `json` | Files and [JSON pointers](https://datatracker.ietf.org/doc/html/rfc6901) inside them. |
-| `approvers` | Who approves changes, in the format of your platform: `@user`, `@org/team`, e-mail address, or for Azure DevOps e-mail addresses and group names. Without approvers, `guardOwners` approve. |
+| `approvers` | Who approves changes, in the format of your platform: `@user`, `@org/team`, e-mail address, or for Azure DevOps e-mail addresses and group names. Without approvers, `guardOwners` approve. Names with spaces only work on Azure DevOps. |
+
+A key that isn't in this list is an error, so a typo such as `approver` can't leave a rule without
+approvers.
 
 [`examples/`](examples) has a complete configuration for each platform, with different kinds of
 rules and the ways each platform names users, groups and teams.
@@ -152,15 +156,16 @@ module.exports = function tax (net) {
 
 | Command | What it does |
 | --- | --- |
-| `cds-guard init` | Creates `.guard/protected.yml` with examples. |
+| `cds-guard init [--force]` | Creates `.guard/protected.yml` with examples. `--force` overwrites an existing one. |
 | `cds-guard lock [--rule ID]...` | Writes the lock files of all rules, or of the given ones, and lists the items that changed. Refuses items that can't be found. |
-| `cds-guard check [--format F] [--junit FILE] [--codequality FILE] [--base REF]` | Compares with the lock files. Exit code 1 when something changed, or when a generated CODEOWNERS block or Azure script no longer matches `protected.yml`. See [Check output](#check-output). |
-| `cds-guard codeowners [--platform P] [--write [FILE]] [--branch B] [--check]` | Prints or writes the approver entries. Only the block between `# BEGIN cds-guard` and `# END cds-guard` is replaced, the rest of CODEOWNERS stays. `--check` only reports whether the written blocks are up to date. |
-| `cds-guard list` | Shows every protected item per rule, and which ones can't be found. |
+| `cds-guard check [--format F] [--junit FILE] [--codequality FILE] [--base REF]` | Compares with the lock files. Exit code 1 when something changed, when a rule is gone but its lock file is still there, or when the generated approvers are out of date or [don't apply](#approver-files). See [Check output](#check-output). |
+| `cds-guard codeowners [--platform P] [--write [FILE]] [--branch B] [--check]` | Prints or writes the approver entries. `--write` uses the CODEOWNERS file your platform already reads, and creates one only when there is none. It replaces the block between `# BEGIN cds-guard` and `# END cds-guard`, repairs a damaged one, and leaves your other lines alone. `--check` only reports whether the written blocks are up to date and apply. `--branch` is for Azure. |
+| `cds-guard list` | Shows every protected item per rule, and which ones can't be found (exit code 2). |
 | `cds-guard skill [--write [DIR]]` | Prints or writes the [agent skill](#-ai-coding-agents) to `DIR/cds-guard/SKILL.md` (default `.claude/skills`). |
 
-All commands take `--root DIR`. Exit codes: `0` ok, `1` protected items changed, `2` usage or
-configuration error.
+All commands take `--root DIR`, the folder that holds `.guard`. An option or argument that a command
+doesn't know is an error. Exit codes: `0` ok, `1` protected items changed or approvers don't apply,
+`2` usage or configuration error, or an item that can't be found.
 
 ### Check output
 
@@ -182,6 +187,25 @@ and use the matching format.
         +   const rate = 0.2
             return Math.round(net * rate * 100) / 100
 ```
+
+### Approver files
+
+GitHub, GitLab and Bitbucket each use only the first CODEOWNERS file they find, and the last line
+that matches a path wins (on GitLab, the last one in each section). `check` therefore fails when
+
+- the approvers in the generated block don't match `protected.yml`,
+- another CODEOWNERS file is read instead of the one with the block, or
+- a line outside the block gives the lock files, `.guard/` or a guard path other owners.
+
+`cds-guard codeowners --write` fixes these and moves the block to the end of the file if it has to.
+
+`check` warns, without failing, when nothing makes people ask for approval: `guardOwners` is empty, a
+rule has no approvers at all, or no approver file was generated. It also only warns about a block that
+an older version wrote, as long as its approvers are correct.
+
+**Several projects in one repository.** Run the commands with `--root apps/shop`. The block goes
+into the CODEOWNERS file at the Git root with paths such as `/apps/shop/.guard/`, and each project has
+its own block there.
 
 ## 🏗️ Set up your platform
 
@@ -314,10 +338,13 @@ upgrade, which replaces the file. To use the skill without installing the packag
 - **It is a merge gate, not access control.** Anyone can edit protected code locally. What stops
   the merge is the required check plus the required reviewers on the lock files. People who may
   bypass branch rules can still merge.
-- **Approver files stay in sync.** `check` compares the generated CODEOWNERS block (in any place
-  a platform reads it from) and `.guard/azure-policies.sh` with `protected.yml`, and fails when
-  they differ. The block also makes the guard owners the owners of the CODEOWNERS file itself, so
+- **Approver files stay in sync.** `check` compares the generated CODEOWNERS block and
+  `.guard/azure-policies.sh` with `protected.yml`, and fails when they differ or
+  [don't apply](#approver-files). The block also makes the guard owners the owners of the CODEOWNERS file itself, so
   removing it needs their approval.
+- **A rule can't disappear quietly.** Removing a rule but not its lock file fails `check`. Deleting
+  the lock file needs approval from the rule's approvers, because platforms read the owners from the
+  target branch.
 - **Renames look like deletions.** A renamed entity is reported as `missing`; update the rule and
   lock again.
 

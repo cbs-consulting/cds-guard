@@ -13,8 +13,9 @@ keep protected items from changing by accident, and to make deliberate changes v
 user and the approvers.
 
 Run the command as `npx @cbs-consulting/cds-guard <command>`. It uses the project's installed
-version when there is one. All commands take `--root DIR`. Exit codes: `0` ok, `1` protected
-items changed, `2` usage or configuration error.
+version when there is one. All commands take `--root DIR`, the folder that holds `.guard`. Exit
+codes: `0` ok, `1` protected items changed or approvers don't apply, `2` usage or configuration
+error, or an item that can't be found.
 
 ## Is the guard set up?
 
@@ -80,11 +81,16 @@ how each changed item looked on that branch.
 | `removed` | A locked item no longer exists. | Restore it, or lock if the removal is intended. |
 | `scope-changed` | What the rule protects changed in `protected.yml`. | `lock --rule <id>`. |
 | `unlocked` | The rule has no lock file yet. | `lock --rule <id>`. |
+| `orphan` | The rule is gone from `protected.yml`, but its lock file is still there. | Restore the rule. If the user asked to remove it: delete the lock file and tell them its former approvers must approve. |
 | `corrupt` | The lock file can't be read. | `lock --rule <id>`; never repair it by hand. |
 
 `check` also fails when a generated CODEOWNERS block or `.guard/azure-policies.sh` no longer
-matches `protected.yml`. Run the `codeowners` command it prints and commit the result; this
-needs no new lock.
+matches `protected.yml`, when the platform reads another CODEOWNERS file, or when a later line there
+overrides the block. Do what the message says, usually the `codeowners` command it prints, and
+commit the result; this needs no new lock.
+
+Warnings about empty `guardOwners`, a rule without approvers or a missing approver file mean that
+nobody has to approve such changes. Tell the user; don't pick approvers for them.
 
 A warning about a different `@sap/cds` version means the upgrade may have changed the compiled
 model. Lock again only if the user agrees the upgrade is the only cause.
@@ -143,5 +149,7 @@ rules:
 - Approvers use the platform's syntax: `@user` or `@org/team` on GitHub, `@group/subgroup` or
   `@@maintainer` on GitLab, e-mail addresses or group names on Azure DevOps. A bare name gets an
   `@` in CODEOWNERS.
+- `guardPaths` start at the folder that holds `.guard`; with a leading `/` they start at the Git root.
+- Unknown keys are an error. Don't invent keys.
 
 The full documentation is at https://github.com/cbs-consulting/cds-guard#readme.
