@@ -340,13 +340,13 @@ upgrade, which replaces the file. To use the skill without installing the packag
   bypass branch rules can still merge.
 - **Approver files stay in sync.** `check` compares the generated CODEOWNERS block and
   `.guard/azure-policies.sh` with `protected.yml`, and fails when they differ or
-  [don't apply](#approver-files). The block also makes the guard owners the owners of the CODEOWNERS file itself, so
-  removing it needs their approval.
+  [don't apply](#approver-files). The block also makes the guard owners the owners of the CODEOWNERS
+  file itself, so removing it needs their approval.
+- **Renames look like deletions.** A renamed entity is reported as `missing`; update the rule and
+  lock again.
 - **A rule can't disappear quietly.** Removing a rule but not its lock file fails `check`. Deleting
   the lock file needs approval from the rule's approvers, because platforms read the owners from the
   target branch.
-- **Renames look like deletions.** A renamed entity is reported as `missing`; update the rule and
-  lock again.
 
 ## 🤝 Contributing
 

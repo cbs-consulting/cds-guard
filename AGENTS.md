@@ -17,14 +17,14 @@ generates. The tool never calls a Git platform API.
 | `bin/cds-guard.js` | CLI entry point. |
 | `src/cli.js` | Argument parsing, commands, output. |
 | `src/config.js` | Loads and validates `.guard/protected.yml`. |
+| `src/ownersfile.js` | Reads CODEOWNERS files the way each platform does: which file counts, which line wins. |
+| `src/repo.js` | The Git root, the guard's folder below it, and the commands shown in messages. |
 | `src/collect.js` | Runs all collectors for one rule; the rule's scope hash. |
 | `src/cds.js` | Loads the CDS model with the project's `@sap/cds`, resolves definitions, elements and annotations. |
 | `src/markers.js`, `src/files.js` | Marker blocks; files and JSON pointers. |
 | `src/hash.js` | Canonical JSON and text normalisation. Changing it changes every user's hashes. |
 | `src/lock.js`, `src/check.js` | Lock file writing and comparison, text and JUnit output. |
-| `src/codeowners.js` | CODEOWNERS blocks and the Azure DevOps policy script: writing and verifying them. |
-| `src/ownersfile.js` | Reads CODEOWNERS files the way each platform does: which file counts, which line wins. |
-| `src/repo.js` | The Git root, the guard's folder below it, and the commands shown in messages. |
+| `src/codeowners.js` | CODEOWNERS blocks and the Azure DevOps policy script. |
 | `skills/cds-guard/SKILL.md`, `src/skill.js` | Agent skill for users' coding agents, and the `skill` command that writes it. Update the skill when commands or config keys change. |
 | `plugin.json`, `.claude-plugin/plugin.json` | Agent plugin manifests, so the cbs Agentic Marketplace can list the skill. Their `version` follows `package.json`. |
 | `action.yml`, `ci/` | CI templates for GitHub, Azure Pipelines, Bitbucket, GitLab and other systems. |

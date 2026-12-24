@@ -23,7 +23,7 @@ function isObject (v) { return !!v && typeof v === 'object' && !Array.isArray(v)
 /** A mistyped key would silently protect less, so every unknown key is an error. */
 function checkKeys (obj, known, where) {
   const unknown = Object.keys(obj).filter(k => !known.includes(k))
-  if (unknown.length) throw new ConfigError(`${where}: unknown key ${unknown.map(k => `"${k}"`).join(', ')} (known keys: ${known.filter(k => k !== 'marker').join(', ')})`)
+  if (unknown.length) throw new ConfigError(`${where}: unknown key ${unknown.map(k => `"${k}"`).join(', ')} (known keys: ${known.join(', ')})`)
 }
 
 function asList (v, field, where) {
