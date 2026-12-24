@@ -8,7 +8,7 @@ the date.
 
 ### Upgrading from 0.1
 
-This release computes some fingerprints differently, so `check` fails until you lock again.
+This release computes some fingerprints differently, so `check` can fail until you lock again.
 Pipelines set up with 0.1 pick up 0.2.0 by themselves on the day it is released, unless the project
 has its own copy of cds-guard installed. To upgrade later, set the version in the pipeline to
 `0.1.1`.
@@ -21,8 +21,9 @@ has its own copy of cds-guard installed. To upgrade later, set the version in th
 4. Run `npx @cbs-consulting/cds-guard lock`, then
    `npx @cbs-consulting/cds-guard codeowners --write` with your `--platform`. On Azure DevOps, also
    run the script it writes.
-5. Merge all of it in one pull request. It changes every lock file, so the approvers of every rule
-   are asked once. Pull requests that are open at that time need main merged into them.
+5. Merge all of it in one pull request. `lock` leaves the lock files of unaffected rules as they are,
+   so only the approvers of the affected rules are asked. Pull requests that are open at that time
+   need main merged into them.
 
 ### Changes
 
